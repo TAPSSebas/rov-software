@@ -28,6 +28,7 @@ body {
 }
 
 a { color: var(--cyan); text-decoration: none; }
+.hidden { display: none !important; }
 
 /* ---------- top bar ---------- */
 .topbar {

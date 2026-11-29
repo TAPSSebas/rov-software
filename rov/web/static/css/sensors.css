@@ -1,13 +1,13 @@
 .dash { padding: 10px; display: flex; flex-direction: column; gap: 14px; max-width: 1700px; margin: 0 auto; }
 .block-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .block-head h2 { margin: 0; font-size: 12px; font-weight: 400; color: var(--cyan); letter-spacing: 0.3em; text-transform: uppercase; }
-.legend { display: flex; gap: 8px; align-items: center; font-size: 10px; color: var(--dim); flex-wrap: wrap; }
+.legend { font-size: 10px; color: var(--amber); letter-spacing: 0.1em; opacity: 0.8; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
-.card { border: 1px solid var(--line); background: var(--bg-panel); padding: 8px 10px; border-left: 3px solid var(--green); }
-.card.stale { border-left-color: var(--amber); }
-.card.invalid { border-left-color: var(--red); }
-.card.unavailable { border-left-color: var(--line-strong); opacity: 0.7; }
+.card { border: 1px solid var(--line); background: var(--bg-panel); padding: 10px 12px; }
+.card.stale { border-color: #5a4310; }
+.card.invalid { border-color: #5a1414; }
+.card.unavailable { opacity: 0.55; }
 .card .name { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.15em; display: flex; justify-content: space-between; }
 .card .val { font-size: 22px; color: var(--green); margin: 4px 0 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .card.stale .val { color: var(--amber); }

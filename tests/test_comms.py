@@ -63,6 +63,21 @@ def test_receiver_drops_out_of_order_but_accepts_restart():
     assert rx.handle_datagram(b'{"seq": 0, "axis_0": 0.3}', ("h", 1))
 
 
+def test_receiver_resyncs_after_quick_sender_restart(monkeypatch):
+    import rov.comms.udp_receiver as mod
+
+    t = [100.0]
+    monkeypatch.setattr(mod.time, "monotonic", lambda: t[0])
+    rx = _rx()
+    assert rx.handle_datagram(b'{"seq": 600, "axis_0": 0.1}', ("h", 1))
+    t[0] += 0.01
+    assert not rx.handle_datagram(b'{"seq": 599, "axis_0": 0.1}', ("h", 1))  # reordered: dropped
+    t[0] += 1.0  # sender silent for a second, then restarts with seq 0
+    assert rx.handle_datagram(b'{"seq": 0, "axis_0": 0.2}', ("h", 1))
+    t[0] += 0.03
+    assert rx.handle_datagram(b'{"seq": 1, "axis_0": 0.2}', ("h", 1))
+
+
 def test_receiver_size_limit():
     rx = _rx(max_packet_bytes=64)
     assert not rx.handle_datagram(b"{" + b" " * 100 + b"}", ("h", 1))

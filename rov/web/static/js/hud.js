@@ -1,12 +1,13 @@
-// Pilot HUD: side panels + canvas overlay (heading tape, depth tape,
-// attitude ladder) drawn over the live camera image.
+// Pilot HUD: sidebar + canvas overlay (heading tape, depth tape, attitude
+// ladder) drawn over the live camera image, with a fullscreen camera mode.
 "use strict";
 
 const COLORS = { green: "#3cff8f", cyan: "#38d9ff", amber: "#ffb627", red: "#ff4141", dim: "#4d6b68" };
 let T = null;            // latest telemetry
 let shown = { heading: null, pitch: 0, roll: 0 };  // smoothed values for drawing
 let depthHist = [];      // for vertical speed
-let videoOk = true;      // MJPEG <img> currently loading fine
+let videoOk = false;     // MJPEG <img> has delivered a frame
+let wantStream = null;   // whether the <img> should be streaming
 
 bindTopbar();
 Telemetry.subscribe(onTelemetry);
@@ -17,62 +18,68 @@ function rd(name) { return T && T.sensors && T.sensors.readings ? T.sensors.read
 function onTelemetry(t) {
   T = t;
   const m = t.motors || {};
-  const sb = document.getElementById("state-badge");
-  sb.textContent = m.state || "----";
-  sb.className = "badge " + ({ ACTIVE: "live", ESTOP: "bad", LINK_LOST: "bad" }[m.state] || "off");
 
-  // power
+  // vehicle state
+  const stateCls = { ACTIVE: "ok", DISARMED: "warn", ESTOP: "bad", LINK_LOST: "bad" }[m.state] || "";
+  const se = document.getElementById("state-badge");
+  se.textContent = m.state === "LINK_LOST" ? "LINK LOST" : (m.state || "----");
+  se.className = "state " + stateCls;
+  document.getElementById("mot-backend").textContent = m.physical ? "" : "SIM MOTORS";
+  const fs = document.getElementById("fs-state");
+  fs.textContent = se.textContent;
+  fs.className = "badge " + ({ ok: "live", warn: "off", bad: "bad" }[stateCls] || "off");
+
+  // battery
   const soc = rd("battery_soc"), v = rd("battery_voltage"), a = rd("battery_current");
-  setText("batt-pct", Fmt.reading(soc, 0), Fmt.statusClass(soc) || (soc && soc.value < 25 ? "warn" : ""));
+  const low = soc && soc.status === "ok" && soc.value < 25;
+  setText("batt-pct", Fmt.reading(soc, 0), Fmt.statusClass(soc) || (low ? "warn" : ""));
   const bar = document.getElementById("batt-bar");
   bar.style.width = soc && soc.status === "ok" ? `${soc.value}%` : "0";
-  bar.style.background = soc && soc.value < 25 ? COLORS.amber : COLORS.green;
+  bar.style.background = low ? COLORS.amber : COLORS.green;
   setText("batt-v", unit(v, 2, "V"), Fmt.statusClass(v));
   setText("batt-a", unit(a, 1, "A"), Fmt.statusClass(a));
   document.getElementById("batt-sim").innerHTML = v && v.simulated ? '<span class="tag-sim">SIM</span>' : "";
+  setText("fs-batt", `BAT ${Fmt.reading(soc, 0)}%`, low ? "warn" : "");
 
-  // environment
-  const ti = rd("internal_temp"), tw = rd("water_temp"), p = rd("pressure"), lk = rd("leak");
+  // temperature
+  const ti = rd("internal_temp"), tw = rd("water_temp");
   setText("t-int", unit(ti, 1, "°C"), Fmt.statusClass(ti));
   setText("t-water", unit(tw, 1, "°C"), Fmt.statusClass(tw));
-  setText("press", p && p.status === "ok" ? `${(p.value / 1000).toFixed(1)} kPa` : statusWord(p), Fmt.statusClass(p));
-  setText("leak", lk && lk.status === "ok" ? (lk.value >= 0.5 ? "LEAK!" : "DRY") : statusWord(lk),
-    lk && lk.status === "ok" && lk.value >= 0.5 ? "bad" : Fmt.statusClass(lk));
 
-  // comms
+  // link
   const u = t.udp || {};
-  setText("c-link", m.link_ok ? "OK" : m.state === "LINK_LOST" ? "LOST" : "NONE", m.link_ok ? "" : "bad");
-  setText("c-rate", u.packet_rate_hz !== undefined ? `${Fmt.num(u.packet_rate_hz, 0)} Hz` : "---");
-  setText("c-age", u.last_packet_age_s != null ? `${Fmt.num(u.last_packet_age_s * 1000, 0)} ms` : "---",
-    u.last_packet_age_s != null && u.last_packet_age_s > (m.link_ok ? 0.2 : 0) ? "warn" : "");
+  const linkTxt = m.link_ok ? `OK ${Fmt.num(u.packet_rate_hz, 0)} Hz` : m.state === "LINK_LOST" ? "LOST" : "NONE";
+  setText("c-link", linkTxt, m.link_ok ? "" : "bad");
+  setText("fs-link", `CTRL ${m.link_ok ? "OK" : linkTxt}`, m.link_ok ? "" : "bad");
   const cam = t.camera || {};
-  setText("c-video", cam.connected ? `${Fmt.num(cam.fps, 0)} FPS` : "LOST", cam.connected ? "" : "bad");
-  document.getElementById("cam-sim").classList.toggle("hidden", !cam.simulated);
+  const realCam = !!cam.connected && !cam.simulated;
+  setText("c-video", realCam ? `${Fmt.num(cam.fps, 0)} FPS` : cam.simulated ? "SIM" : "NONE", realCam ? "" : "warn");
   const rec = document.getElementById("rec");
   rec.className = "rec " + (cam.recording ? "on" : "off");
-  rec.title = cam.recording_supported ? "" : "Recording not implemented yet";
+  rec.title = cam.recording_supported ? "Recording" : "Recording not implemented yet";
 
-  // video placeholder
-  const nov = document.getElementById("novideo");
-  nov.classList.toggle("hidden", !!cam.connected && videoOk);
-  document.getElementById("novideo-reason").textContent = cam.error || (videoOk ? "" : "stream unavailable");
+  // video: only stream a REAL camera; otherwise show the aquarium
+  setStreaming(realCam);
+  document.getElementById("novideo").classList.toggle("hidden", realCam && videoOk);
+  setText("novideo-title", cam.simulated ? "NO CAMERA" : "NO VIDEO");
+  document.getElementById("novideo-reason").textContent =
+    cam.simulated ? "simulation mode" : (cam.error || (realCam && !videoOk ? "waiting for stream" : ""));
 
-  // motors
+  // thrusters
   for (const name of ["left", "right", "vertical"]) {
     const val = (m.output || {})[name] || 0;
     const el = document.getElementById(`m-${name}`);
-    const h = Math.min(Math.abs(val), 1) * 50;
-    el.style.height = `${h}%`;
-    el.style.top = val >= 0 ? `${50 - h}%` : "50%";
+    const w = Math.min(Math.abs(val), 1) * 50;
+    el.style.width = `${w}%`;
+    el.style.left = val >= 0 ? "50%" : `${50 - w}%`;
     el.style.background = Math.abs(val) > 0.75 ? COLORS.amber : COLORS.green;
     setText(`mv-${name}`, `${Math.round(val * 100)}`);
   }
-  document.getElementById("mot-backend").textContent = m.physical ? "" : (m.output_backend || "").toUpperCase();
 
   // safety buttons
-  setText("mstate", m.state || "---", m.state === "ACTIVE" ? "" : m.state === "DISARMED" ? "warn" : "bad");
   document.getElementById("btn-estop").classList.toggle("latched", !!m.estop);
-  document.getElementById("btn-release").disabled = !m.estop;
+  document.getElementById("fs-estop").classList.toggle("latched", !!m.estop);
+  document.getElementById("btn-release").classList.toggle("hidden", !m.estop);
   const physical = t.system && t.system.motor_physical;
   document.getElementById("btn-arm").disabled = !!physical || m.armed || m.estop;
   document.getElementById("btn-arm").title = physical ? "Arm from the controller only" : "Simulated motors only";
@@ -81,28 +88,27 @@ function onTelemetry(t) {
   // autopilot
   const st = t.stabilization || {};
   const holds = st.holds || {};
-  document.getElementById("ap-note").textContent = st.apply_allowed ? "SIM" : "DISABLED";
-  for (const [key, btn, lab, fmt] of [["depth", "btn-depth", "ap-depth", (x) => `${x.toFixed(1)} m`],
+  document.getElementById("ap-note").textContent = st.apply_allowed ? "SIM" : "OFF";
+  for (const [key, btn, lab, fmt] of [["depth", "btn-depth", "ap-depth", (x) => `${x.toFixed(1)}m`],
                                       ["heading", "btn-heading", "ap-heading", (x) => `${x.toFixed(0).padStart(3, "0")}°`]]) {
     const h = holds[key] || {};
     const b = document.getElementById(btn);
     b.disabled = !st.apply_allowed;
     b.classList.toggle("on", !!h.engaged);
-    setText(lab, h.engaged ? (h.overridden ? "PILOT" : fmt(h.setpoint ?? 0)) : "OFF",
-      h.engaged ? (h.overridden ? "warn" : "") : "na");
+    setText(lab, h.engaged ? (h.overridden ? "PILOT" : fmt(h.setpoint ?? 0)) : "OFF");
   }
 
-  // warnings
+  // warnings: only real problems on the video (mode is shown in the top bar)
   const wl = document.getElementById("warnings");
   const html = (t.warnings || [])
-    .filter((w) => w.level !== "info" || w.code === "simulation")
-    .slice(0, 5)
+    .filter((w) => w.level !== "info" && w.code !== "camera")
+    .slice(0, 3)
     .map((w) => `<div class="warn-item ${w.level}">${escapeHtml(w.text)}</div>`).join("");
   if (wl.innerHTML !== html) wl.innerHTML = html;
 
-  // event line
-  const ev = (m.events || []).slice(-3).reverse()
-    .map((e) => `<b>${new Date(e.t * 1000).toLocaleTimeString([], { hour12: false })}</b>${escapeHtml(e.text)}`).join("&nbsp;&nbsp;·&nbsp;&nbsp;");
+  // last event only
+  const e = (m.events || []).slice(-1)[0];
+  const ev = e ? `<b>${new Date(e.t * 1000).toLocaleTimeString([], { hour12: false })}</b>${escapeHtml(e.text)}` : "";
   const evEl = document.getElementById("events");
   if (evEl.innerHTML !== ev) evEl.innerHTML = ev;
 
@@ -120,14 +126,44 @@ function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&am
 
 // ------------------------------------------------------------------ video
 const video = document.getElementById("video");
+video.removeAttribute("src");
+
+// make the ASCII seabed wide enough for any screen
+const seabed = document.querySelector(".seabed");
+seabed.textContent = seabed.textContent.split("\n").map((row) => row.repeat(6)).join("\n");
+
+function setStreaming(on) {
+  if (on === wantStream) return;
+  wantStream = on;
+  if (on) {
+    video.src = `/video/stream.mjpg?t=${Date.now()}`;
+  } else {
+    video.removeAttribute("src");
+    videoOk = false;
+  }
+}
 video.addEventListener("error", () => {
   videoOk = false;
-  setTimeout(() => { video.src = `/video/stream.mjpg?t=${Date.now()}`; }, 3000);
+  if (wantStream) setTimeout(() => { if (wantStream) video.src = `/video/stream.mjpg?t=${Date.now()}`; }, 3000);
 });
 video.addEventListener("load", () => { videoOk = true; });
 
+// ------------------------------------------------------------------ fullscreen
+function setFull(on) {
+  document.body.classList.toggle("full", on);
+  const root = document.documentElement;
+  if (on && !document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+document.getElementById("btn-full").onclick = () => setFull(!document.body.classList.contains("full"));
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) document.body.classList.remove("full");  // left via Esc
+});
+
 // ------------------------------------------------------------------ controls
-document.getElementById("btn-estop").onclick = () => sendCommand("estop", { reason: "HUD button" });
+const estop = (reason) => sendCommand("estop", { reason });
+document.getElementById("btn-estop").onclick = () => estop("HUD button");
+document.getElementById("fs-estop").onclick = () => estop("HUD fullscreen button");
 document.getElementById("btn-release").onclick = () => {
   if (confirm("Release EMERGENCY STOP?\nMotors stay DISARMED until re-armed with neutral sticks.")) sendCommand("estop_release");
 };
@@ -140,9 +176,12 @@ for (const [key, btn] of [["depth", "btn-depth"], ["heading", "btn-heading"]]) {
   };
 }
 document.addEventListener("keydown", (e) => {
-  if (e.code === "Space" && !e.repeat && e.target.tagName !== "INPUT") {
+  if (e.target.tagName === "INPUT" || e.repeat) return;
+  if (e.code === "Space") {
     e.preventDefault();
-    sendCommand("estop", { reason: "keyboard" });
+    estop("keyboard");
+  } else if (e.code === "KeyF") {
+    setFull(!document.body.classList.contains("full"));
   }
 });
 
@@ -335,20 +374,10 @@ function drawAttitude(W, H, pitchOk, rollOk) {
 }
 
 function drawFooter(W, H, pit, rol) {
-  const y = H - 14;
   ctx.textAlign = "center";
   const okP = pit && pit.status === "ok", okR = rol && rol.status === "ok";
   ctx.fillStyle = okP && okR ? COLORS.green : COLORS.amber;
-  ctx.fillText(`PITCH ${okP ? fmtSigned(shown.pitch) : "---"}°   ROLL ${okR ? fmtSigned(shown.roll) : "---"}°`, W / 2, y);
-  const m = T.motors || {};
-  const p = m.pilot || {};
-  ctx.textAlign = "left";
-  ctx.fillStyle = m.link_ok ? COLORS.green : COLORS.dim;
-  ctx.fillText(`CMD SRG ${fmtSigned(p.surge * 100, 0)} YAW ${fmtSigned(p.yaw * 100, 0)} HVE ${fmtSigned(p.heave * 100, 0)}`, 12, y - 20);
-  if (rd("depth") && rd("depth").simulated) {
-    ctx.textAlign = "right"; ctx.fillStyle = COLORS.amber;
-    ctx.fillText("SIMULATED DATA", W - 12, y - 20);
-  }
+  ctx.fillText(`PITCH ${okP ? fmtSigned(shown.pitch) : "---"}°   ROLL ${okR ? fmtSigned(shown.roll) : "---"}°`, W / 2, H - 14);
 }
 
 function fmtSigned(v, digits = 1) {

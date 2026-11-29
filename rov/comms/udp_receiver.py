@@ -23,6 +23,9 @@ log = logging.getLogger("rov.udp")
 # If a new seq is lower than the last one by more than this, assume the
 # surface script restarted (seq reset) instead of a reordered packet.
 _SEQ_RESET_GAP = 1000
+# Reordering only happens within a short window. If the last accepted packet
+# is older than this, a lower seq means the sender restarted: resync to it.
+_SEQ_RESYNC_S = 0.25
 
 
 class UdpReceiver:
@@ -95,14 +98,17 @@ class UdpReceiver:
             self.last_error = str(exc)
             return False
 
+        now = time.monotonic()
         if pkt.seq is not None and self._last_seq is not None:
-            if pkt.seq <= self._last_seq and (self._last_seq - pkt.seq) < _SEQ_RESET_GAP:
+            last_t = self._latest[1] if self._latest else 0.0
+            recent = (now - last_t) < _SEQ_RESYNC_S
+            if pkt.seq <= self._last_seq and (self._last_seq - pkt.seq) < _SEQ_RESET_GAP and recent:
                 self.packets_out_of_order += 1
                 return False
         self._last_seq = pkt.seq
 
         with self._lock:
-            self._latest = (pkt, time.monotonic())
+            self._latest = (pkt, now)
         self.packets_ok += 1
         self._rate_count += 1
         self.last_sender = host

@@ -56,8 +56,7 @@ function buildCards() {
   document.getElementById("cards").innerHTML = CHANNELS.map(([k, label]) => `
     <div class="card unavailable" id="card-${k}">
       <div class="name"><span>${label}</span><span class="st unavailable" id="st-${k}">N/A</span></div>
-      <div class="val" id="val-${k}">UNAVAILABLE</div>
-      <div class="meta"><span id="src-${k}">no source</span><span id="age-${k}"></span></div>
+      <div class="val" id="val-${k}">---</div>
       <div class="err" id="err-${k}"></div>
     </div>`).join("");
 }
@@ -112,6 +111,7 @@ function onTelemetry(t) {
     }
   }
   updateTables(t);
+  setText("sim-note", t.system && t.system.simulation ? "Simulated data, not real measurements" : "");
 }
 
 function updateCard(k, r, digits) {
@@ -119,8 +119,10 @@ function updateCard(k, r, digits) {
   const status = r ? r.status : "unavailable";
   card.className = `card ${status}`;
   const st = document.getElementById(`st-${k}`);
-  st.className = `st ${status}`;
-  st.textContent = status === "unavailable" ? "N/A" : status.toUpperCase();
+  // chip only when something is wrong (or simulated), so normal cards stay quiet
+  st.className = r && r.status === "ok" ? (r.simulated ? "tag-sim" : "hidden") : `st ${status}`;
+  st.textContent = r && r.status === "ok" ? "SIM" : status === "unavailable" ? "N/A" : status.toUpperCase();
+  st.title = r && r.source ? `source: ${r.source}${r.age_s != null ? `, ${r.age_s.toFixed(1)} s old` : ""}` : "no source";
   const val = document.getElementById(`val-${k}`);
   if (r && r.status === "ok") {
     let txt = Number(r.value).toFixed(digits);
@@ -131,10 +133,7 @@ function updateCard(k, r, digits) {
   } else {
     val.textContent = status === "invalid" ? "INVALID" : status === "stale" ? "STALE" : "UNAVAILABLE";
   }
-  document.getElementById(`src-${k}`).innerHTML = r && r.source
-    ? `${r.source}${r.simulated ? '<span class="tag-sim">SIM</span>' : ""}` : "no source";
-  document.getElementById(`age-${k}`).textContent = r && r.age_s != null ? `${r.age_s.toFixed(1)} s` : "";
-  document.getElementById(`err-${k}`).textContent = r && r.error ? r.error : "";
+  document.getElementById(`err-${k}`).textContent = r && r.status !== "ok" && r.error ? r.error : "";
 }
 
 function row(cells) { return `<tr>${cells.map((c) => typeof c === "number" ? `<td class="num">${c}</td>` : `<td>${c}</td>`).join("")}</tr>`; }
