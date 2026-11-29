@@ -8,6 +8,12 @@
       "port": 8000
     },
     {
+      "name": "demo-static",
+      "runtimeExecutable": ".venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "http.server", "8010", "--bind", "127.0.0.1", "--directory", "build"],
+      "port": 8010
+    },
+    {
       "name": "udp-test-sender",
       "runtimeExecutable": ".venv\\Scripts\\python.exe",
       "runtimeArgs": ["tools/udp_test_sender.py", "--pattern", "demo"],

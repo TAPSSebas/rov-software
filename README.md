@@ -6,6 +6,14 @@ PID stabilization framework, USB camera streaming, and a tactical web interface
 (pilot HUD + sensor dashboard). Everything runs in a **simulation mode** on a
 normal PC, so you can develop and test without hardware.
 
+### ▶ [Try the live demo in your browser](https://tapssebas.github.io/rov-software/)
+
+The demo is the real web interface (pilot HUD + sensor dashboard) running on a
+simulated ROV **entirely in your browser**: no installation, nothing is
+connected. Try ARM, E-STOP (Space), depth/heading hold, fullscreen (F), and
+the sensor page. There is no camera, so you get the ASCII aquarium: move the
+mouse and click to feed the fish.
+
 > **Status: phase 0 (foundation + simulation).** Physical motor output is
 > deliberately **not implemented**. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
