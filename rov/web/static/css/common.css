@@ -1,0 +1,114 @@
+/* Shared tactical theme for both pages. No external fonts/CDNs: the ROV
+   network may have no internet access. */
+:root {
+  --bg: #04070a;
+  --bg-panel: rgba(8, 16, 20, 0.82);
+  --line: #12323a;
+  --line-strong: #1d5560;
+  --text: #b8d8d0;
+  --dim: #4d6b68;
+  --green: #3cff8f;
+  --cyan: #38d9ff;
+  --amber: #ffb627;
+  --red: #ff4141;
+  --green-dim: rgba(60, 255, 143, 0.35);
+  --mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", "Consolas", "Liberation Mono", monospace;
+  --radius: 3px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--cyan); text-decoration: none; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #03060899;
+  min-height: 40px;
+  flex-wrap: wrap;
+}
+.brand { color: var(--green); font-weight: 700; letter-spacing: 0.2em; }
+.brand small { color: var(--dim); font-weight: 400; letter-spacing: 0.1em; margin-left: 6px; }
+.nav { display: flex; gap: 2px; }
+.nav a {
+  padding: 4px 12px; border: 1px solid var(--line); color: var(--dim);
+  text-transform: uppercase; font-size: 11px; letter-spacing: 0.15em;
+}
+.nav a.active { color: var(--cyan); border-color: var(--cyan); background: rgba(56, 217, 255, 0.08); }
+.nav a:hover { color: var(--text); }
+.spacer { flex: 1; }
+
+.badge {
+  display: inline-block; padding: 2px 8px; border: 1px solid currentColor;
+  font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; border-radius: var(--radius);
+}
+.badge.sim { color: var(--amber); background: rgba(255, 182, 39, 0.1); }
+.badge.live { color: var(--green); }
+.badge.bad { color: var(--red); background: rgba(255, 65, 65, 0.12); }
+.badge.off { color: var(--dim); }
+
+.conn { display: flex; gap: 10px; align-items: center; font-size: 11px; color: var(--dim); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; background: var(--dim); vertical-align: middle; }
+.dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot.warn { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.dot.bad { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+/* ---------- panels ---------- */
+.panel {
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  position: relative;
+}
+.panel h3 {
+  margin: 0 0 6px; font-size: 10px; font-weight: 400; color: var(--cyan);
+  letter-spacing: 0.25em; text-transform: uppercase;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; line-height: 1.6; }
+.kv .k { color: var(--dim); font-size: 11px; text-transform: uppercase; }
+.kv .v { color: var(--green); font-variant-numeric: tabular-nums; }
+.v.na, .na { color: var(--dim) !important; }
+.v.warn { color: var(--amber) !important; }
+.v.bad { color: var(--red) !important; }
+.tag-sim { color: var(--amber); font-size: 9px; letter-spacing: 0.15em; border: 1px solid var(--amber); padding: 0 3px; margin-left: 4px; opacity: 0.8; }
+
+/* ---------- buttons ---------- */
+button {
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase;
+  background: transparent; color: var(--cyan); border: 1px solid var(--line-strong);
+  padding: 6px 10px; cursor: pointer; border-radius: var(--radius);
+}
+button:hover:not(:disabled) { border-color: var(--cyan); background: rgba(56, 217, 255, 0.08); }
+button:disabled { color: var(--dim); border-color: var(--line); cursor: not-allowed; }
+button.on, button.on:hover:not(:disabled) { color: var(--bg); background: var(--green); border-color: var(--green); }
+button.estop {
+  color: #fff; background: #8a0d0d; border: 2px solid var(--red); font-weight: 700;
+  padding: 10px; font-size: 13px; letter-spacing: 0.2em; width: 100%;
+}
+button.estop:hover { background: #b31212; }
+button.estop.latched { animation: blink 1s steps(2) infinite; }
+
+@keyframes blink { 50% { opacity: 0.55; } }
+
+.toast {
+  position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+  padding: 8px 16px; border: 1px solid var(--cyan); background: #031014ee; color: var(--cyan);
+  font-size: 12px; z-index: 50; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+}
+.toast.show { opacity: 1; }
+.toast.err { border-color: var(--red); color: var(--red); }

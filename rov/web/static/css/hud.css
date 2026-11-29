@@ -1,0 +1,123 @@
+/* Pilot HUD layout: status | camera | motors. Collapses to a single column
+   on narrow screens (tablet portrait / phone). */
+.hud-page { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+.hud {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(170px, 210px) 1fr minmax(180px, 220px);
+  gap: 8px;
+  padding: 8px;
+}
+.col { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+
+/* ---------- camera view ---------- */
+.view {
+  position: relative;
+  background: #000;
+  border: 1px solid var(--line);
+  min-height: 0;
+  overflow: hidden;
+}
+#video, #overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+}
+#video { object-fit: contain; }
+#overlay { pointer-events: none; }
+.novideo {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--amber); font-size: 22px; letter-spacing: 0.4em;
+  background: repeating-linear-gradient(45deg, #05090b 0 14px, #070d10 14px 28px);
+}
+.novideo small { font-size: 11px; letter-spacing: 0.15em; color: var(--dim); margin-top: 8px; display: block; text-align: center; }
+.novideo-label { position: relative; z-index: 1; text-align: center; background: #05090bcc; padding: 8px 16px; }
+
+/* ASCII aquarium shown while there is no camera image */
+.aquarium { position: absolute; inset: 0; overflow: hidden; pointer-events: none; letter-spacing: 0; }
+.fish {
+  position: absolute; left: 0; white-space: pre; color: var(--cyan); opacity: 0.75;
+  font-size: 18px;
+}
+.fish.f1 { top: 22%; animation: swim 19s linear infinite, bob 3s ease-in-out infinite; }
+.fish.f2 { top: 34%; animation: swim 11s linear -4s infinite; color: var(--green); font-size: 14px; }
+.fish.f3 { top: 58%; animation: swim 24s linear -12s infinite, bob 4s ease-in-out infinite; color: var(--amber); }
+.fish.f4 { top: 70%; animation: swim 14s linear -9s infinite; color: var(--green); font-size: 13px; }
+.fish.f5 { top: 46%; animation: swim 30s linear -20s infinite, bob 5s ease-in-out infinite; font-size: 22px; opacity: 0.5; }
+.bubble { position: absolute; bottom: 12%; color: var(--cyan); opacity: 0; font-size: 14px; animation: rise 6s ease-in infinite; }
+.bubble.b1 { left: 18%; }
+.bubble.b2 { left: 33%; animation-delay: -2s; animation-duration: 7s; }
+.bubble.b3 { left: 52%; animation-delay: -4s; }
+.bubble.b4 { left: 71%; animation-delay: -1s; animation-duration: 8s; }
+.bubble.b5 { left: 86%; animation-delay: -3s; animation-duration: 5s; }
+.seabed {
+  position: absolute; bottom: 0; left: 0; right: 0; margin: 0; color: var(--green); opacity: 0.35;
+  font-size: 13px; line-height: 1.1; text-align: center; overflow: hidden;
+}
+@keyframes swim { from { transform: translateX(-12vw); } to { transform: translateX(80vw); } }
+@keyframes bob { 0%, 100% { margin-top: 0; } 50% { margin-top: 10px; } }
+@keyframes rise {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.7; }
+  100% { transform: translateY(-60vh); opacity: 0; }
+}
+.hidden { display: none !important; }
+
+.view-tl { position: absolute; top: 74px; left: 10px; display: flex; gap: 8px; align-items: center; }
+.rec { font-size: 12px; letter-spacing: 0.2em; padding: 2px 6px; border: 1px solid currentColor; }
+.rec.on { color: var(--red); animation: blink 1s steps(2) infinite; }
+.rec.off { color: var(--dim); }
+
+.warnings {
+  position: absolute; bottom: 52px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column-reverse; gap: 4px; align-items: center; max-width: 70%;
+}
+.warn-item {
+  padding: 3px 12px; font-size: 12px; letter-spacing: 0.15em; border: 1px solid; background: #000a;
+  text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.warn-item.critical { color: var(--red); border-color: var(--red); animation: blink 1s steps(2) infinite; }
+.warn-item.warning { color: var(--amber); border-color: var(--amber); }
+.warn-item.info { color: var(--cyan); border-color: var(--line-strong); opacity: 0.8; }
+
+/* ---------- side panels ---------- */
+.big { font-size: 28px; color: var(--green); line-height: 1.1; }
+.big .u { font-size: 13px; color: var(--dim); margin-left: 3px; }
+.bar { height: 5px; background: #0b1a1d; margin: 4px 0 6px; border: 1px solid var(--line); }
+.bar > div { height: 100%; width: 0; background: var(--green); transition: width 0.3s; }
+
+.motors { display: flex; justify-content: space-around; gap: 8px; }
+.motor { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--dim); }
+.motor b { color: var(--green); font-weight: 400; font-variant-numeric: tabular-nums; min-width: 4ch; text-align: center; }
+.mbar {
+  position: relative; width: 18px; height: 120px; border: 1px solid var(--line-strong); background: #061013;
+}
+.mbar::after { /* zero line */
+  content: ""; position: absolute; left: -4px; right: -4px; top: 50%; border-top: 1px solid var(--dim);
+}
+.mbar > div { position: absolute; left: 2px; right: 2px; background: var(--green); }
+
+.ap-row, .ctl-row { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.ap-row button { flex: 1; }
+.ap-row .v { min-width: 8ch; text-align: right; font-size: 12px; }
+.ctl-row button { flex: 1; }
+button.release { width: 100%; margin-top: 6px; color: var(--amber); border-color: #5a4310; }
+.hint { color: var(--dim); font-size: 10px; margin-top: 6px; text-align: center; }
+
+.events {
+  border-top: 1px solid var(--line); padding: 4px 12px; font-size: 11px; color: var(--dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 22px;
+}
+.events b { color: var(--cyan); font-weight: 400; margin-right: 8px; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1000px) {
+  .hud { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(260px, 60vh) auto; }
+  .view { grid-column: 1 / -1; grid-row: 1; }
+  .hud-page { height: auto; overflow: auto; }
+  .col { overflow: visible; }
+}
+@media (max-width: 600px) {
+  .hud { grid-template-columns: 1fr; grid-template-rows: 56vh auto auto; }
+  .warnings { max-width: 94%; }
+}

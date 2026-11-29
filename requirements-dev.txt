@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8.0
+httpx>=0.27
+# Only for tools/udp_test_sender.py --pygame on the surface PC
+# pygame>=2.5

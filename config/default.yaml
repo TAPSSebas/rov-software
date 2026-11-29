@@ -1,0 +1,186 @@
+# =============================================================================
+# ROV software - default configuration
+# -----------------------------------------------------------------------------
+# This file holds SAFE DEFAULTS and is committed to Git.
+# Do NOT edit it for your own machine: put overrides in config/local.yaml
+# (git-ignored) or pass --config <file>. Overrides are deep-merged on top.
+#
+# Units: seconds, metres, volts, amps, degrees Celsius, pascal, degrees.
+# Motor values are normalised: -1.0 (full reverse) .. 0.0 (stop) .. +1.0 (full forward)
+# =============================================================================
+
+system:
+  # When true every hardware module uses its simulated implementation.
+  # Simulation is the default so nothing physical can ever start by accident.
+  simulation: true
+  log_level: INFO
+  log_dir: logs            # relative to project root; created on start
+
+# -----------------------------------------------------------------------------
+# Surface control link (UDP from the surface PC / PS4 controller script)
+# -----------------------------------------------------------------------------
+udp:
+  enabled: true
+  bind_host: 0.0.0.0
+  port: 5005               # PROVISIONAL - must match the existing surface script
+  # Decoder for incoming packets. "json_v0" is a PROVISIONAL format defined in
+  # docs/PROTOCOL.md until the existing controller script is inspected.
+  protocol: json_v0
+  # Empty list = accept from any host. Put the surface PC IP here once known.
+  allowed_sources: []
+  max_packet_bytes: 2048
+
+# -----------------------------------------------------------------------------
+# Pilot input -> motion axes
+# -----------------------------------------------------------------------------
+input:
+  # Which decoded field drives which motion axis. Field names come from the
+  # protocol decoder. invert flips the sign (e.g. PS4 stick "up" is negative).
+  axes:
+    surge: { field: axis_1, invert: true }   # forward / backward
+    yaw:   { field: axis_0, invert: false }  # turn left / right
+    heave: { field: axis_3, invert: true }   # up / down
+  deadzone: 0.08           # |value| below this becomes 0, rest is rescaled
+  expo: 0.3                # 0 = linear, 1 = strongly curved (fine control near centre)
+  # Optional button fields (null = not mapped / not used)
+  buttons:
+    arm: null
+    disarm: null
+    emergency_stop: null
+
+# -----------------------------------------------------------------------------
+# Motor control
+# -----------------------------------------------------------------------------
+motors:
+  loop_hz: 50
+  # Output backend. Only "simulated" exists. Any other value refuses to start.
+  # Physical ESC backends will be added after the ESC protocol and GPIO pins
+  # are confirmed (see docs/HARDWARE_QUESTIONS.md).
+  output_backend: simulated
+  # Mixer: how motion axes combine into each thruster.
+  #   output = surge*surge_gain + yaw*yaw_gain + heave*heave_gain
+  thrusters:
+    left:     { surge: 1.0, yaw:  1.0, heave: 0.0, invert: false, limit: 0.8 }
+    right:    { surge: 1.0, yaw: -1.0, heave: 0.0, invert: false, limit: 0.8 }
+    vertical: { surge: 0.0, yaw:  0.0, heave: 1.0, invert: false, limit: 0.8 }
+  global_limit: 0.8        # applied after per-thruster limit
+  slew_rate: 2.0           # max change per second (2.0 = 0 -> full in 0.5 s)
+  # Communication-loss behaviour
+  timeout_s: 0.5           # no valid UDP packet for this long = link lost
+  failsafe:
+    # neutral: all thrusters ramp to 0
+    # vertical_hold: horizontal to 0, vertical to `vertical_output`
+    #   (e.g. small positive to surface - only once buoyancy is known!)
+    mode: neutral
+    vertical_output: 0.0
+  # Motors start DISARMED. Arming needs an explicit arm command and neutral sticks.
+  require_neutral_to_arm: true
+  neutral_threshold: 0.05
+
+# -----------------------------------------------------------------------------
+# Sensors
+# -----------------------------------------------------------------------------
+sensors:
+  poll_hz: 20
+  # Each channel: unit, physical valid range, max age before STALE.
+  # A value outside [min, max] is INVALID and never used by stabilization.
+  channels:
+    battery_voltage:   { unit: V,    min: 0.0,    max: 60.0,     stale_s: 2.0 }
+    battery_current:   { unit: A,    min: -10.0,  max: 120.0,    stale_s: 2.0 }
+    internal_temp:     { unit: "°C", min: -20.0,  max: 100.0,    stale_s: 5.0 }
+    water_temp:        { unit: "°C", min: -5.0,   max: 45.0,     stale_s: 5.0 }
+    pressure:          { unit: Pa,   min: 50000,  max: 3000000,  stale_s: 1.0 }
+    heading:           { unit: "°",  min: 0.0,    max: 360.0,    stale_s: 1.0 }
+    pitch:             { unit: "°",  min: -90.0,  max: 90.0,     stale_s: 1.0 }
+    roll:              { unit: "°",  min: -180.0, max: 180.0,    stale_s: 1.0 }
+    accel_x:           { unit: "m/s²", min: -160, max: 160,      stale_s: 1.0 }
+    accel_y:           { unit: "m/s²", min: -160, max: 160,      stale_s: 1.0 }
+    accel_z:           { unit: "m/s²", min: -160, max: 160,      stale_s: 1.0 }
+    gyro_z:            { unit: "°/s", min: -2000, max: 2000,     stale_s: 1.0 }
+    leak:              { unit: "",   min: 0,      max: 1,        stale_s: 5.0 }
+  # Real sensor providers (serial links to Arduino / ESP32). Empty until the
+  # boards, their ports and their message formats are defined.
+  # Example (format NOT yet defined - see docs/HARDWARE_QUESTIONS.md):
+  #   - name: arduino_main
+  #     type: serial
+  #     port: /dev/ttyACM0
+  #     baud: 115200
+  #     parser: <to be written once format is known>
+  providers: []
+  # Depth is derived from pressure.
+  depth:
+    water_density: 997.0   # kg/m³; fresh water 997, sea water ~1025
+    surface_pressure: 101325.0   # Pa; replaced by calibration at the surface
+  # Battery state-of-charge estimate. null chemistry = SoC shown as unavailable.
+  battery:
+    chemistry: null        # e.g. li-ion, lifepo4 (unknown yet)
+    cells: null            # series cell count (unknown yet)
+
+# -----------------------------------------------------------------------------
+# Stabilization (framework only - NEVER applied to physical motors yet)
+# -----------------------------------------------------------------------------
+stabilization:
+  loop_hz: 20
+  # Hard safety switch. Even when true, corrections are only ever applied
+  # while motors.output_backend == simulated. Enforced in code.
+  apply_in_simulation: true
+  depth_hold:
+    kp: 0.6
+    ki: 0.08
+    kd: 0.35
+    output_limit: 0.6      # max vertical correction
+    integral_limit: 0.4    # anti-windup clamp on the I-term
+    derivative_filter: 0.3 # 0 = no filter, closer to 1 = heavier smoothing
+  heading_hold:
+    kp: 0.015
+    ki: 0.001
+    kd: 0.008
+    output_limit: 0.4
+    integral_limit: 0.2
+    derivative_filter: 0.3
+  input_filter_alpha: 0.4  # EMA smoothing of sensor input (1 = no smoothing)
+  # Pilot override: stick input above this disengages the hold on that axis
+  pilot_override_threshold: 0.15
+
+# -----------------------------------------------------------------------------
+# Camera
+# -----------------------------------------------------------------------------
+camera:
+  enabled: true
+  source: auto             # auto | opencv | simulated  (auto = simulated in simulation mode)
+  device: 0                # index (0 = /dev/video0) or a path like /dev/video0
+  width: 1280
+  height: 720
+  fps: 30
+  jpeg_quality: 75
+  reconnect_interval_s: 2.0
+
+# -----------------------------------------------------------------------------
+# Web interface
+# -----------------------------------------------------------------------------
+web:
+  host: 0.0.0.0
+  port: 8000
+  telemetry_hz: 10         # WebSocket push rate
+  history_seconds: 600     # graph history kept in memory
+  history_sample_hz: 2
+
+# -----------------------------------------------------------------------------
+# Simulation model (only used when system.simulation is true)
+# -----------------------------------------------------------------------------
+simulation:
+  start_depth: 0.5
+  max_depth: 30.0
+  # Simple vehicle model - numbers are rough placeholders, not measured.
+  vertical_thrust_accel: 0.6   # m/s² at full vertical output
+  vertical_drag: 1.2
+  net_buoyancy_accel: 0.03     # m/s² upward when no thrust (slightly positive)
+  yaw_rate_max: 60.0           # °/s at full differential thrust
+  yaw_response: 2.5
+  surge_speed_max: 0.8         # m/s
+  sensor_noise: true
+  battery_nominal_v: 16.0      # placeholder 4S pack for the simulator only
+  battery_capacity_ah: 10.0
+  # Fake battery chemistry used only in simulation so SoC can be shown
+  battery_chemistry: li-ion
+  battery_cells: 4

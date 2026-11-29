@@ -1,0 +1,21 @@
+# Copy to config/local.yaml (git-ignored) and adjust for THIS machine.
+# Only put the keys you want to change - everything else comes from default.yaml.
+
+# --- Example: Raspberry Pi with real camera and network, motors still simulated
+# system:
+#   simulation: false
+# udp:
+#   allowed_sources: ["192.168.1.10"]   # surface PC
+# camera:
+#   device: 0
+#   width: 1280
+#   height: 720
+#   fps: 30
+# sensors:
+#   depth:
+#     water_density: 997.0              # fresh water
+
+# --- Example: Windows PC, simulated vehicle but your real USB webcam
+# camera:
+#   source: opencv
+#   device: 0

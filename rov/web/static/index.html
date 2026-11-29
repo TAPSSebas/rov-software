@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROV · HUD</title>
+  <link rel="stylesheet" href="/static/css/common.css">
+  <link rel="stylesheet" href="/static/css/hud.css">
+</head>
+<body class="hud-page">
+  <header class="topbar">
+    <span class="brand">ROV<small>PILOT HUD</small></span>
+    <nav class="nav">
+      <a href="/" class="active">HUD</a>
+      <a href="/sensors">Sensors</a>
+    </nav>
+    <span id="mode-badge" class="badge off">----</span>
+    <span id="state-badge" class="badge off">----</span>
+    <span class="spacer"></span>
+    <span class="conn">
+      <span><span id="udp-dot" class="dot"></span>CTRL</span>
+      <span><span id="ws-dot" class="dot"></span><span id="ws-text">CONNECTING</span></span>
+      <span id="clock">--:--:--</span>
+    </span>
+  </header>
+
+  <main class="hud">
+    <!-- LEFT: vehicle status -->
+    <aside class="col col-left">
+      <section class="panel">
+        <h3>Power <span id="batt-sim"></span></h3>
+        <div class="big"><span id="batt-pct" class="v">---</span><span class="u">%</span></div>
+        <div class="bar"><div id="batt-bar"></div></div>
+        <div class="kv"><span class="k">Voltage</span><span id="batt-v" class="v">---</span></div>
+        <div class="kv"><span class="k">Current</span><span id="batt-a" class="v">---</span></div>
+      </section>
+      <section class="panel">
+        <h3>Environment</h3>
+        <div class="kv"><span class="k">Int temp</span><span id="t-int" class="v">---</span></div>
+        <div class="kv"><span class="k">Water</span><span id="t-water" class="v">---</span></div>
+        <div class="kv"><span class="k">Pressure</span><span id="press" class="v">---</span></div>
+        <div class="kv"><span class="k">Leak</span><span id="leak" class="v">---</span></div>
+      </section>
+      <section class="panel">
+        <h3>Comms</h3>
+        <div class="kv"><span class="k">Ctrl link</span><span id="c-link" class="v">---</span></div>
+        <div class="kv"><span class="k">Pkt rate</span><span id="c-rate" class="v">---</span></div>
+        <div class="kv"><span class="k">Pkt age</span><span id="c-age" class="v">---</span></div>
+        <div class="kv"><span class="k">Video</span><span id="c-video" class="v">---</span></div>
+      </section>
+    </aside>
+
+    <!-- CENTER: camera + HUD overlay -->
+    <section class="view" id="view">
+      <img id="video" alt="" src="/video/stream.mjpg">
+      <div id="novideo" class="novideo hidden">
+        <div class="aquarium" aria-hidden="true">
+          <span class="fish f1">&gt;&lt;(((º&gt;</span>
+          <span class="fish f2">&gt;&lt;&gt;</span>
+          <span class="fish f3">&gt;&lt;((('&gt;</span>
+          <span class="fish f4">&gt;&lt;&gt;</span>
+          <span class="fish f5">&gt;&lt;(((º&gt;</span>
+          <span class="bubble b1">o</span><span class="bubble b2">°</span><span class="bubble b3">.</span>
+          <span class="bubble b4">o</span><span class="bubble b5">°</span>
+          <pre class="seabed">  )   (     )  (   )      (    )   (      )   (  )
+ (  ) (  ) (  ) )  ( )  (  ) (  ) (  ) )  ( ) (  ) (
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~</pre>
+        </div>
+        <div class="novideo-label">NO VIDEO<small id="novideo-reason"></small></div>
+      </div>
+      <canvas id="overlay"></canvas>
+      <div class="view-tl">
+        <span id="rec" class="rec off">● REC</span>
+        <span id="cam-sim" class="badge sim hidden">SIM CAM</span>
+      </div>
+      <div id="warnings" class="warnings"></div>
+    </section>
+
+    <!-- RIGHT: motors + control -->
+    <aside class="col col-right">
+      <section class="panel">
+        <h3>Thrusters <span id="mot-backend" class="tag-sim"></span></h3>
+        <div class="motors">
+          <div class="motor"><div class="mbar"><div id="m-left"></div></div><span>L</span><b id="mv-left">0</b></div>
+          <div class="motor"><div class="mbar"><div id="m-right"></div></div><span>R</span><b id="mv-right">0</b></div>
+          <div class="motor"><div class="mbar"><div id="m-vertical"></div></div><span>V</span><b id="mv-vertical">0</b></div>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>Autopilot <span id="ap-note" class="na"></span></h3>
+        <div class="ap-row">
+          <button id="btn-depth">Depth hold</button>
+          <span id="ap-depth" class="v na">OFF</span>
+        </div>
+        <div class="ap-row">
+          <button id="btn-heading">Hdg hold</button>
+          <span id="ap-heading" class="v na">OFF</span>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>Safety</h3>
+        <div class="kv"><span class="k">State</span><span id="mstate" class="v">---</span></div>
+        <div class="ctl-row">
+          <button id="btn-arm">Arm</button>
+          <button id="btn-disarm">Disarm</button>
+        </div>
+        <button id="btn-estop" class="estop">E-STOP</button>
+        <button id="btn-release" class="release">Release E-stop</button>
+        <div class="hint">Key: <b>Space</b> = E-STOP</div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="events" id="events"></footer>
+
+  <script src="/static/js/telemetry.js"></script>
+  <script src="/static/js/hud.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Runtime dependencies (Raspberry Pi and Windows). Python >= 3.11.
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.5
+pyyaml>=6.0
+pyserial>=3.5
+# Camera. On the Pi you may instead use the apt package python3-opencv with a
+# venv created using --system-site-packages (see docs/DEVELOPMENT.md).
+opencv-python-headless>=4.8
+numpy>=1.24

@@ -1,0 +1,14 @@
+[project]
+name = "rov"
+version = "0.1.0"
+description = "On-board software for a Raspberry Pi 4 ROV: UDP control, motors, sensors, stabilization, camera, web HUD"
+requires-python = ">=3.11"   # Raspberry Pi OS Bookworm ships Python 3.11
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"

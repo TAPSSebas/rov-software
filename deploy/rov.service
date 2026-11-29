@@ -1,0 +1,26 @@
+# systemd unit for the Raspberry Pi. NOT enabled automatically.
+# Install (adjust User/paths):
+#   sudo cp deploy/rov.service /etc/systemd/system/rov.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now rov
+# Logs:  journalctl -u rov -f      (and logs/rov.log)
+[Unit]
+Description=ROV on-board software
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+SupplementaryGroups=dialout video
+WorkingDirectory=/home/pi/rov
+ExecStart=/home/pi/rov/.venv/bin/python -m rov
+Restart=on-failure
+RestartSec=2
+# Give the motor controller time to command neutral on shutdown
+TimeoutStopSec=10
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

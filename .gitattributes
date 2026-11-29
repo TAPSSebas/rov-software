@@ -1,0 +1,5 @@
+# Keep LF line endings in the repo and working copy: the code runs on the
+# Raspberry Pi (Linux), and systemd/bash files break with CRLF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
