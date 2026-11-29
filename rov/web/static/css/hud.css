@@ -50,12 +50,17 @@
 .novideo-label { position: relative; z-index: 1; text-align: center; padding: 8px 16px; background: #03090cb0; }
 .novideo small { display: block; font-size: 11px; letter-spacing: 0.15em; color: var(--dim); margin-top: 6px; }
 .aquarium { position: absolute; inset: 0; overflow: hidden; pointer-events: none; letter-spacing: 0; }
-.fish { position: absolute; left: 0; white-space: pre; color: var(--cyan); opacity: 0.75; font-size: 18px; }
-.fish.f1 { top: 22%; animation: swim 19s linear infinite, bob 3s ease-in-out infinite; }
-.fish.f2 { top: 34%; animation: swim 11s linear -4s infinite; color: var(--green); font-size: 14px; }
-.fish.f3 { top: 58%; animation: swim 24s linear -12s infinite, bob 4s ease-in-out infinite; color: var(--amber); }
-.fish.f4 { top: 70%; animation: swim 14s linear -9s infinite; color: var(--green); font-size: 13px; }
-.fish.f5 { top: 46%; animation: swim 30s linear -20s infinite, bob 5s ease-in-out infinite; font-size: 22px; opacity: 0.5; }
+/* fish, food, mouse bubbles and explosion debris are positioned by js/aquarium.js */
+.fish, .food, .mbubble, .debris {
+  position: absolute; left: 0; top: 0; white-space: pre; will-change: transform; line-height: 1;
+}
+.fish { opacity: 0.85; transform-origin: 50% 50%; }
+.food { color: var(--amber); font-size: 16px; }
+.mbubble { color: var(--cyan); font-size: 16px; text-shadow: 0 0 4px rgba(56, 217, 255, 0.6); }
+.debris { font-weight: 700; }
+.debris.boom { font-size: 16px; letter-spacing: 0.2em; }
+/* the camera view is clickable (feeding) while the aquarium is showing */
+.view:has(.novideo:not(.hidden)) { cursor: crosshair; }
 .bubble { position: absolute; bottom: 12%; color: var(--cyan); opacity: 0; font-size: 14px; animation: rise 6s ease-in infinite; }
 .bubble.b1 { left: 18%; }
 .bubble.b2 { left: 33%; animation-delay: -2s; animation-duration: 7s; }
@@ -66,8 +71,6 @@
   position: absolute; bottom: 0; left: 0; right: 0; margin: 0; color: var(--green); opacity: 0.3;
   font-size: 13px; line-height: 1.1; text-align: left; overflow: hidden; white-space: pre;
 }
-@keyframes swim { from { transform: translateX(-12vw); } to { transform: translateX(100vw); } }
-@keyframes bob { 0%, 100% { margin-top: 0; } 50% { margin-top: 10px; } }
 @keyframes rise {
   0% { transform: translateY(0); opacity: 0; }
   15% { opacity: 0.7; }
