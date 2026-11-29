@@ -1,8 +1,11 @@
 // ASCII aquarium shown in the camera view when there is no real camera image.
-//   - mouse movement over the view releases bubbles
+//   - mouse movement over the view releases bubbles, and fish flee from the cursor
 //   - a click drops fish food; fish chase it, eat it and grow
 //   - a fish that eats too much explodes, and a new small fish swims in later
+//   - when a real camera image arrives the fish swim off-screen and the
+//     aquarium fades away; it comes back when the camera is lost
 // Purely cosmetic: it never sends anything to the backend.
+// hud.js controls it through window.Aquarium.setWanted(bool).
 "use strict";
 
 (() => {
@@ -22,9 +25,14 @@
   const MAX_SCALE = 2.8;          // above this: boom (about 11 bites)
   const MAX_BUBBLES = 80;
   const MAX_FOOD = 40;
+  const FLEE_RADIUS = 130;        // px: fish panic when the cursor is this close
+  const LEAVE_TIMEOUT_S = 4;      // hide the aquarium at the latest after this
 
   const fish = [], food = [], bubbles = [], debris = [];
   let W = 0, H = 0;
+  let mode = "shown";             // shown | leaving | hidden
+  let leaveT = 0;
+  let mouse = null;               // cursor position in tank coordinates
 
   function size() {
     const r = tank.getBoundingClientRect();
@@ -34,7 +42,7 @@
   size();
 
   const rand = (a, b) => a + Math.random() * (b - a);
-  const visible = () => !cover.classList.contains("hidden") && W > 0;
+  const active = () => mode === "shown" && W > 0;
 
   function el(cls, text, styles = {}) {
     const e = document.createElement("span");
@@ -45,11 +53,41 @@
     return e;
   }
 
+  function clear(list) {
+    list.forEach((o) => o.el.remove());
+    list.length = 0;
+  }
+
+  // ---------------------------------------------------------------- show / leave
+  function setWanted(want) {
+    if (want && mode !== "shown") {
+      mode = "shown";
+      cover.classList.remove("hidden", "leaving");
+      size();
+      if (!fish.length) SPECIES.forEach((sp) => spawnFish(sp, true));
+    } else if (!want && mode === "shown") {
+      mode = "leaving";
+      leaveT = 0;
+      cover.classList.add("leaving");
+      clear(food);
+      // every fish heads for the nearest side, fast
+      fish.forEach((f) => { f.exit = f.x < W / 2 ? -1 : 1; f.dir = f.exit; });
+    }
+  }
+  window.Aquarium = { setWanted };
+
+  function finishLeaving() {
+    mode = "hidden";
+    cover.classList.add("hidden");
+    cover.classList.remove("leaving");
+    clear(fish); clear(food); clear(bubbles); clear(debris);
+  }
+
   // ---------------------------------------------------------------- fish
   function spawnFish(sp, fromEdge) {
     const dir = Math.random() < 0.5 ? 1 : -1;
     const f = {
-      sp, dir, scale: 1,
+      sp, dir, scale: 1, exit: 0,
       x: fromEdge ? (dir > 0 ? -50 : W + 50) : rand(0.08, 0.92) * W,
       y: rand(0.15, 0.75) * H,
       speed: rand(25, 55),
@@ -76,7 +114,7 @@
     });
     f.el.remove();
     fish.splice(fish.indexOf(f), 1);
-    setTimeout(() => spawnFish(f.sp, true), rand(1500, 3500));
+    setTimeout(() => { if (mode === "shown") spawnFish(f.sp, true); }, rand(1500, 3500));
   }
 
   // ---------------------------------------------------------------- food + bubbles
@@ -99,13 +137,15 @@
 
   let lastBubble = 0;
   view.addEventListener("mousemove", (e) => {
-    if (!visible() || performance.now() - lastBubble < 35) return;
-    lastBubble = performance.now();
     const r = tank.getBoundingClientRect();
-    addBubble(e.clientX - r.left, e.clientY - r.top);
+    mouse = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (!active() || performance.now() - lastBubble < 35) return;
+    lastBubble = performance.now();
+    addBubble(mouse.x, mouse.y);
   });
+  view.addEventListener("mouseleave", () => { mouse = null; });
   view.addEventListener("click", (e) => {
-    if (!visible() || e.target.closest("button")) return;
+    if (!active() || e.target.closest("button")) return;
     const r = tank.getBoundingClientRect();
     dropFood(e.clientX - r.left, e.clientY - r.top);
   });
@@ -116,9 +156,15 @@
     requestAnimationFrame(tick);
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (!visible()) return;
+    if (mode === "hidden" || W === 0) return;
     t += dt;
     const floor = H - 40;
+
+    if (mode === "leaving") {
+      leaveT += dt;
+      const allGone = fish.every((f) => f.x < -80 || f.x > W + 80);
+      if (allGone || leaveT > LEAVE_TIMEOUT_S) { finishLeaving(); return; }
+    }
 
     // food sinks, rests on the seabed for a while, then dissolves
     for (let i = food.length - 1; i >= 0; i--) {
@@ -129,35 +175,51 @@
       p.el.style.transform = `translate(${p.x}px, ${p.y}px)`;
     }
 
-    // fish: chase the nearest food, otherwise wander
-    // (f.x, f.y) is the fish's CENTRE; it grows and turns around that point
+    // fish. Priority: leave > flee from cursor > chase food > wander.
+    // (f.x, f.y) is the fish's CENTRE; it grows and turns around that point.
     for (const f of [...fish]) {
       const bw = f.el.offsetWidth, bh = f.el.offsetHeight;
       const w = bw * f.scale, h = bh * f.scale;
       const mouthX = f.x + (f.dir * w) / 2, mouthY = f.y;
-      let target = null, best = Infinity;
-      for (const p of food) {
-        const d = Math.hypot(p.x - mouthX, p.y - mouthY);
-        if (d < best) { best = d; target = p; }
-      }
-      if (target) {
-        if (best < 10 + 6 * f.scale) {           // gulp
-          target.el.remove();
-          food.splice(food.indexOf(target), 1);
-          f.scale += GROW_PER_BITE;
-          if (f.scale > MAX_SCALE) { explode(f); continue; }
-        } else {
-          const dx = target.x - mouthX, dy = target.y - mouthY, d = Math.hypot(dx, dy) || 1;
-          const v = f.speed * 2.2;
-          f.x += (dx / d) * v * dt;
-          f.y += (dy / d) * v * dt;
-          if (Math.abs(dx) > 4) f.dir = dx > 0 ? 1 : -1;
-        }
+      const dm = mouse ? Math.hypot(f.x - mouse.x, f.y - mouse.y) : Infinity;
+
+      if (f.exit) {
+        // camera connected: dash off the nearest side
+        f.dir = f.exit;
+        f.x += f.exit * Math.max(f.speed, 40) * 6 * dt;
+      } else if (dm < FLEE_RADIUS + w / 2) {
+        // panic: swim directly away from the cursor, faster the closer it is
+        const dx = f.x - mouse.x, dy = f.y - mouse.y, d = dm || 1;
+        const v = f.speed * (2 + 3 * (1 - dm / (FLEE_RADIUS + w / 2)));
+        f.x += (dx / d) * v * dt;
+        f.y += (dy / d) * v * dt;
+        if (Math.abs(dx) > 2) f.dir = dx > 0 ? 1 : -1;
+        f.x = Math.max(w / 2, Math.min(W - w / 2, f.x));   // cornered fish stay in the tank
       } else {
-        f.x += f.dir * f.speed * dt;
-        f.y += Math.sin(t * 1.3 + f.phase) * 10 * dt;
-        if (f.x - w / 2 > W + 30 && f.dir > 0) { f.dir = -1; f.y = rand(0.15, 0.75) * H; }
-        if (f.x + w / 2 < -30 && f.dir < 0) { f.dir = 1; f.y = rand(0.15, 0.75) * H; }
+        let target = null, best = Infinity;
+        for (const p of food) {
+          const d = Math.hypot(p.x - mouthX, p.y - mouthY);
+          if (d < best) { best = d; target = p; }
+        }
+        if (target) {
+          if (best < 10 + 6 * f.scale) {           // gulp
+            target.el.remove();
+            food.splice(food.indexOf(target), 1);
+            f.scale += GROW_PER_BITE;
+            if (f.scale > MAX_SCALE) { explode(f); continue; }
+          } else {
+            const dx = target.x - mouthX, dy = target.y - mouthY, d = Math.hypot(dx, dy) || 1;
+            const v = f.speed * 2.2;
+            f.x += (dx / d) * v * dt;
+            f.y += (dy / d) * v * dt;
+            if (Math.abs(dx) > 4) f.dir = dx > 0 ? 1 : -1;
+          }
+        } else {
+          f.x += f.dir * f.speed * dt;
+          f.y += Math.sin(t * 1.3 + f.phase) * 10 * dt;
+          if (f.x - w / 2 > W + 30 && f.dir > 0) { f.dir = -1; f.y = rand(0.15, 0.75) * H; }
+          if (f.x + w / 2 < -30 && f.dir < 0) { f.dir = 1; f.y = rand(0.15, 0.75) * H; }
+        }
       }
       f.y = Math.max(h / 2 + 4, Math.min(floor - h / 2, f.y));
       // mirror the whole glyph string when swimming left: ><> becomes <><

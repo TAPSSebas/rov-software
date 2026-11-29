@@ -60,7 +60,10 @@ function onTelemetry(t) {
 
   // video: only stream a REAL camera; otherwise show the aquarium
   setStreaming(realCam);
-  document.getElementById("novideo").classList.toggle("hidden", realCam && videoOk);
+  // aquarium.js animates the fish away instead of hiding them abruptly
+  const wantAquarium = !(realCam && videoOk);
+  if (window.Aquarium) Aquarium.setWanted(wantAquarium);
+  else document.getElementById("novideo").classList.toggle("hidden", !wantAquarium);
   setText("novideo-title", cam.simulated ? "NO CAMERA" : "NO VIDEO");
   document.getElementById("novideo-reason").textContent =
     cam.simulated ? "simulation mode" : (cam.error || (realCam && !videoOk ? "waiting for stream" : ""));
