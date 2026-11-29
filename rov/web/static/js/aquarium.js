@@ -208,11 +208,15 @@
             f.scale += GROW_PER_BITE;
             if (f.scale > MAX_SCALE) { explode(f); continue; }
           } else {
-            const dx = target.x - mouthX, dy = target.y - mouthY, d = Math.hypot(dx, dy) || 1;
+            // Turn around only when the food is clearly behind the fish's CENTRE.
+            // (Deciding from the mouth flip-flops: turning moves the mouth to the
+            // other side, which then says "turn back" on the next frame.)
+            if ((target.x - f.x) * f.dir < -w * 0.3) f.dir = -f.dir;
+            const mx = f.x + (f.dir * w) / 2;
+            const dx = target.x - mx, dy = target.y - mouthY, d = Math.hypot(dx, dy) || 1;
             const v = f.speed * 2.2;
             f.x += (dx / d) * v * dt;
             f.y += (dy / d) * v * dt;
-            if (Math.abs(dx) > 4) f.dir = dx > 0 ? 1 : -1;
           }
         } else {
           f.x += f.dir * f.speed * dt;
